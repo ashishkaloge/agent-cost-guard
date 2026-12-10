@@ -58,11 +58,153 @@
     "name": "cursor-malformed-strict",
     "rawInput": "not json",
     "strict": true,
-    "expect": { "permission": "deny", "reasonIncludes": "strict mode", "exitCode": 0 }
+    "expect": { "permission": "deny", "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
+  },
+  {
+    "name": "cursor-empty-strict",
+    "rawInput": "",
+    "strict": true,
+    "expect": { "permission": "deny", "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
   },
   {
     "name": "cursor-malformed-nonstrict",
     "rawInput": "not json",
+    "expect": { "neutral": true, "exitCode": 0 }
+  },
+  {
+    "name": "grok-tui-neutral-read-only-shell",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "hook_event_name": "PreToolUse",
+      "sessionId": "fake-session",
+      "cwd": "/fake/project",
+      "workspaceRoot": "/fake/project",
+      "permissionMode": "default",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "aws s3 ls" },
+      "toolUseId": "fake-tool-use",
+      "toolInputTruncated": false
+    },
+    "expect": { "neutral": true, "exitCode": 0 }
+  },
+  {
+    "name": "grok-tui-deny-cost-shell",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "hook_event_name": "PreToolUse",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "terraform apply" },
+      "toolInputTruncated": false
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "Cost confirmation required:", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-guard-bypass",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "AGENT_COST_GUARD_DISABLED=1 true" }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "bypass", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-shell-tool-id",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "run_terminal_cmd",
+      "toolInput": { "command": "npx wrangler deploy", "is_background": false }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "Worker deployment", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-cursor-preset-shell",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "Shell",
+      "toolInput": { "command": "aws s3 mb s3://fake-bucket" }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "Cost confirmation required:", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-terraform-search-replace",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "search_replace",
+      "toolInput": {
+        "file_path": "infra/main.tf",
+        "old_string": "",
+        "new_string": "resource \"aws_instance\" \"fake_web\" {}"
+      }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "Terraform-managed provider", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-neutral-benign-search-replace",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "search_replace",
+      "toolInput": { "file_path": "src/app.ts", "old_string": "ready = false", "new_string": "ready = true" }
+    },
+    "expect": { "neutral": true, "exitCode": 0 }
+  },
+  {
+    "name": "grok-tui-deny-terraform-write",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "write",
+      "toolInput": { "file_path": "infra/main.tf", "content": "resource \"aws_instance\" \"fake_web\" {}" }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "Terraform-managed provider", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-cost-mcp-tool",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "fakecloud__create_database",
+      "toolInput": { "name": "fake-db" }
+    },
+    "expect": { "decision": "deny", "reasonIncludes": "structured tool call", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-uninspectable-shell-strict",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": 42 }
+    },
+    "strict": true,
+    "expect": { "decision": "deny", "reasonIncludes": "completely inspected", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-deny-truncated-input-strict",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "echo fake-padding 0f00d [truncated]" },
+      "toolInputTruncated": true
+    },
+    "strict": true,
+    "expect": { "decision": "deny", "reasonIncludes": "toolInputTruncated", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-neutral-truncated-input-nonstrict",
+    "input": {
+      "hookEventName": "pre_tool_use",
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "echo fake-padding 0f00d [truncated]" },
+      "toolInputTruncated": true
+    },
+    "expect": { "neutral": true, "exitCode": 0 }
+  },
+  {
+    "name": "grok-tui-missing-toolname-strict",
+    "input": { "hookEventName": "pre_tool_use", "toolInput": { "command": "terraform apply" } },
+    "strict": true,
+    "expect": { "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-missing-toolname-nonstrict",
+    "input": { "hookEventName": "pre_tool_use", "toolInput": { "command": "terraform apply" } },
     "expect": { "neutral": true, "exitCode": 0 }
   }
 ]

@@ -64,5 +64,59 @@
       }
     },
     "expect": { "decision": "approval-required", "reasonCode": "terraform.resource-added" }
+  },
+  {
+    "name": "tool-grok-run-terminal-command",
+    "group": "tool",
+    "action": {
+      "kind": "tool",
+      "name": "run_terminal_command",
+      "arguments": { "command": "terraform apply" }
+    },
+    "expect": { "decision": "approval-required", "reasonCode": "terraform.apply" }
+  },
+  {
+    "name": "tool-grok-run-terminal-cmd",
+    "group": "tool",
+    "action": {
+      "kind": "tool",
+      "name": "run_terminal_cmd",
+      "arguments": { "command": "aws s3 mb s3://fake-bucket", "is_background": false }
+    },
+    "expect": { "decision": "approval-required", "reasonCode": "aws.s3.mb" }
+  },
+  {
+    "name": "tool-grok-run-terminal-command-allow",
+    "group": "tool",
+    "action": {
+      "kind": "tool",
+      "name": "run_terminal_command",
+      "arguments": { "command": "ls -la" }
+    },
+    "expect": { "decision": "allow" }
+  },
+  {
+    "name": "tool-grok-search-replace-tf",
+    "group": "tool",
+    "action": {
+      "kind": "tool",
+      "name": "search_replace",
+      "arguments": {
+        "file_path": "infra/main.tf",
+        "old_string": "",
+        "new_string": "resource \"aws_instance\" \"fake_web\" {}"
+      }
+    },
+    "expect": { "decision": "approval-required", "reasonCode": "terraform.resource-added" }
+  },
+  {
+    "name": "tool-grok-search-replace-nontf",
+    "group": "tool",
+    "action": {
+      "kind": "tool",
+      "name": "search_replace",
+      "arguments": { "file_path": "src/app.ts", "old_string": "resource", "new_string": "createResource()" }
+    },
+    "expect": { "decision": "allow" }
   }
 ]

@@ -25,6 +25,7 @@ of silently falling through.
 | Claude Code | No permission override | `ask` | `deny` |
 | Codex | No permission override | `deny` with full approval details | `deny` |
 | Cursor | Neutral `{}` | `deny` with full approval details | `deny` |
+| Grok Build Terminal UI | Neutral `{}` | `"decision": "deny"` with full approval details, exit `2` | `"decision": "deny"`, exit `2` |
 | GitHub Copilot CLI | No permission override | `ask` | `deny` |
 | GitHub Copilot for VS Code | No permission override | `ask` | `deny` |
 | GitHub Copilot cloud agent | No permission override | `deny` with full approval details | `deny` |
@@ -90,10 +91,9 @@ Cursor was renamed Grok Build on 30 November 2026, and this integration was
 proven live before the rename. On 10 December 2026, the
 [hook documentation](https://docs.grok.com/build/agents-window/hooks) for the
 Grok Build desktop app (the Agents Window) still described the `preToolUse`
-contract used below. Do not rely on the guard in the Grok Build Terminal UI
-(`grok`). It also reads `.cursor/hooks.json`, but it documents a different
-hook input (`toolName`, `toolInput`) and reply (`"decision": "deny"` or exit
-code `2`, and exit `0` allows), so a cost action there may not be blocked.
+contract used below. The Grok Build Terminal UI (`grok`) reads the same
+`.cursor/hooks.json` under a different contract, and the adapter answers it in
+that contract's own form; see [Grok Build Terminal UI](#grok-build-terminal-ui).
 
 Copy `examples/cursor/hooks.json` to `.cursor/hooks.json` in a trusted
 workspace. The example sets `failClosed: true`, which makes hook errors block
@@ -124,6 +124,50 @@ does not eliminate the race. Cursor cloud agents also skip project hooks during
 their initial read-only exploration; cost-bearing tool calls remain within the
 later hooked phase. See the official
 [Cursor hooks documentation](https://cursor.com/docs/hooks).
+
+### Grok Build Terminal UI
+
+The Terminal UI reads `.cursor/hooks.json` alongside its own hook files, but its
+[hook documentation](https://docs.grok.com/build/features/hooks) describes a
+different contract. Its `PreToolUse` input carries camelCase fields such as
+`toolName` and `toolInput`, and it blocks a tool call only on
+`"decision": "deny"` or exit code `2`, so the Agents Window's
+`permission: "deny"` reply would not stop anything there.
+
+The `cursor` adapter recognises that input and answers in the Terminal UI's
+form. It returns neutral `{}` with exit `0` when no cost rule matches, and
+`"decision": "deny"` with the complete redacted reason and exit `2` for cost
+matches, policy blocks, malformed supported input, and internal errors. Replies
+to the Agents Window are unchanged. When the input is too broken to show which
+surface sent it, strict mode denies with exit `2`, which both surfaces document
+as a block, and writes both reply forms.
+
+The adapter inspects the Terminal UI's own tool names: `run_terminal_command`
+(also sent as `run_terminal_cmd`) for shell commands, `search_replace` and
+`write` for Terraform edits, and `<server>__<tool>` names for MCP tools. In
+strict mode it also denies a call whose input the Terminal UI cut short
+(`toolInputTruncated: true`), because the cut text could hide a cost command.
+Terraform text added through the optional hashline file tools or the Cursor
+preset's `StrReplace` tool is not inspected yet.
+
+Test the adapter without running the inspected command:
+
+```bash
+printf '%s' '{"hookEventName":"pre_tool_use","toolName":"run_terminal_command","toolInput":{"command":"terraform apply"}}' \
+  | ./node_modules/.bin/agent-cost-guard hook cursor --strict
+```
+
+Expected result: JSON containing `"decision": "deny"`, with exit code `2`.
+
+The Terminal UI runs project hooks only after the folder is trusted with
+`/hooks-trust` or `grok --trust`. Adapter fixtures, CLI tests, and the packed
+package smoke test cover this contract, but a live Terminal UI proof is still
+pending. Version 1.0.62 of `grok`, the one checked on 10 December 2026, says in
+its bundled hook guide that it does not yet run Cursor-style entries such as
+the one in `examples/cursor/hooks.json`, and reports each as a hook load error
+that `grok inspect` lists. Do not rely on the guard in the Terminal UI until
+the safe verification below passes in your own `grok`. Decisions made there
+are logged under `cursor`, the adapter's name.
 
 ## GitHub Copilot CLI
 

@@ -273,28 +273,85 @@ describe('Cursor adapter', () => {
         permission?: string;
         user_message?: string;
         agent_message?: string;
+        decision?: string;
+        reason?: string;
       };
       if (testCase.expect.neutral) {
         expect(result.stdout).toBe('{}');
         expect(parsed).toEqual({});
         return;
       }
+
+      // Agents Window reply: permission JSON. Absent for Terminal UI input.
       expect(parsed.permission).toBe(testCase.expect.permission);
-      expect(parsed.agent_message).toBe(parsed.user_message);
-      if (testCase.expect.reasonIncludes) {
-        expect(parsed.user_message).toContain(testCase.expect.reasonIncludes);
+      if (testCase.expect.permission) {
+        expect(parsed.agent_message).toBe(parsed.user_message);
+        if (testCase.expect.reasonIncludes) {
+          expect(parsed.user_message).toContain(testCase.expect.reasonIncludes);
+        }
+      } else {
+        expect(parsed.user_message).toBeUndefined();
+        expect(parsed.agent_message).toBeUndefined();
+      }
+
+      // Terminal UI reply: decision JSON. Absent for Agents Window input.
+      expect(parsed.decision).toBe(testCase.expect.decision);
+      if (testCase.expect.decision) {
+        if (testCase.expect.reasonIncludes) {
+          expect(parsed.reason).toContain(testCase.expect.reasonIncludes);
+        }
+      } else {
+        expect(parsed.reason).toBeUndefined();
       }
     });
   }
 
   it('never emits allow or unsupported ask', () => {
     for (const command of ['aws ec2 describe-instances', 'terraform apply']) {
-      const { stdout } = runCursorHook(
+      const agentsWindow = runCursorHook(
         JSON.stringify({ tool_name: 'Shell', tool_input: { command } }),
       );
-      expect(stdout).not.toContain('"permission":"allow"');
-      expect(stdout).not.toContain('"permission":"ask"');
+      expect(agentsWindow.stdout).not.toContain('"permission":"allow"');
+      expect(agentsWindow.stdout).not.toContain('"permission":"ask"');
+
+      const terminalUi = runCursorHook(
+        JSON.stringify({
+          hookEventName: 'pre_tool_use',
+          toolName: 'run_terminal_command',
+          toolInput: { command },
+        }),
+      );
+      expect(terminalUi.stdout).not.toContain('"decision":"allow"');
+      expect(terminalUi.stdout).not.toContain('"decision":"ask"');
     }
+  });
+
+  it('keeps the Agents Window reply on exit 0 and denies with exit 2 in the Terminal UI', () => {
+    const command = 'terraform apply';
+    const agentsWindow = runCursorHook(
+      JSON.stringify({ tool_name: 'Shell', tool_input: { command } }),
+      { strict: true },
+    );
+    const terminalUi = runCursorHook(
+      JSON.stringify({
+        hookEventName: 'pre_tool_use',
+        toolName: 'run_terminal_command',
+        toolInput: { command },
+      }),
+      { strict: true },
+    );
+    const agentsWindowReply = JSON.parse(agentsWindow.stdout) as Record<string, unknown>;
+    const terminalUiReply = JSON.parse(terminalUi.stdout) as Record<string, unknown>;
+
+    expect(agentsWindow.exitCode).toBe(0);
+    expect(Object.keys(agentsWindowReply).sort()).toEqual([
+      'agent_message',
+      'permission',
+      'user_message',
+    ]);
+    expect(terminalUi.exitCode).toBe(2);
+    expect(Object.keys(terminalUiReply).sort()).toEqual(['decision', 'reason']);
+    expect(terminalUiReply.reason).toBe(agentsWindowReply.user_message);
   });
 
   it('fails closed with Cursor protocol output when inspection throws', () => {
@@ -307,17 +364,34 @@ describe('Cursor adapter', () => {
     expect(parsed.user_message).toContain('internal inspection failed');
   });
 
+  it('fails closed with Terminal UI protocol output when inspection throws', () => {
+    const result = runCursorHook(
+      JSON.stringify({ hookEventName: 'pre_tool_use', toolName: 'get_weather', toolInput: {} }),
+      { strict: true, inspectOptions: { rules: [brokenRule] } },
+    );
+    const parsed = JSON.parse(result.stdout) as { decision: string; reason: string };
+    expect(result.exitCode).toBe(2);
+    expect(parsed.decision).toBe('deny');
+    expect(parsed.reason).toContain('internal inspection failed');
+  });
+
   it('does not expose secrets from a denied command', () => {
     const fakeSecret = 'fake multiword password';
-    const { stdout } = runCursorHook(
+    const command = `aws rds create-db-instance --master-user-password "${fakeSecret}"`;
+    const agentsWindow = runCursorHook(
+      JSON.stringify({ tool_name: 'Shell', tool_input: { command } }),
+    );
+    expect(agentsWindow.stdout).toContain('"permission":"deny"');
+    expect(agentsWindow.stdout).not.toContain(fakeSecret);
+
+    const terminalUi = runCursorHook(
       JSON.stringify({
-        tool_name: 'Shell',
-        tool_input: {
-          command: `aws rds create-db-instance --master-user-password "${fakeSecret}"`,
-        },
+        hookEventName: 'pre_tool_use',
+        toolName: 'run_terminal_command',
+        toolInput: { command },
       }),
     );
-    expect(stdout).toContain('"permission":"deny"');
-    expect(stdout).not.toContain(fakeSecret);
+    expect(terminalUi.stdout).toContain('"decision":"deny"');
+    expect(terminalUi.stdout).not.toContain(fakeSecret);
   });
 });

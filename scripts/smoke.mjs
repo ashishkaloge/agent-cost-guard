@@ -188,6 +188,37 @@ r = cli(
 );
 check('native ApplyPatch is inspected', r.code === 0 && parseJson(r.stdout)?.permission === 'deny');
 
+console.log('hook cursor (Grok Build Terminal UI):');
+const grokEvent = (toolName, toolInput) =>
+  JSON.stringify({ hookEventName: 'pre_tool_use', toolName, toolInput, toolInputTruncated: false });
+r = cli(['hook', 'cursor'], grokEvent('run_terminal_command', { command: 'aws s3 ls' }));
+check('allow -> neutral JSON, exit 0', r.code === 0 && r.stdout.trim() === '{}');
+
+r = cli(['hook', 'cursor'], grokEvent('run_terminal_command', { command: 'terraform apply' }));
+check(
+  'approval -> decision deny with message, exit 2',
+  r.code === 2 &&
+    parseJson(r.stdout)?.decision === 'deny' &&
+    parseJson(r.stdout)?.permission === undefined &&
+    r.stdout.includes('Cost confirmation required:'),
+);
+
+r = cli(
+  ['hook', 'cursor'],
+  grokEvent('search_replace', {
+    file_path: 'infra/main.tf',
+    old_string: '',
+    new_string: 'resource "aws_instance" "fake_web" {}',
+  }),
+);
+check('native search_replace is inspected', r.code === 2 && parseJson(r.stdout)?.decision === 'deny');
+
+r = cli(['hook', 'cursor'], 'not json');
+check(
+  'unreadable input -> both deny forms, exit 2',
+  r.code === 2 && parseJson(r.stdout)?.permission === 'deny' && parseJson(r.stdout)?.decision === 'deny',
+);
+
 console.log('hook copilot:');
 r = cli(['hook', 'copilot', '--mode', 'cloud'], JSON.stringify({ toolName: 'bash', toolArgs: { command: 'terraform apply' } }));
 check('cloud approval -> deny with message', r.code === 0 && JSON.parse(r.stdout).permissionDecision === 'deny' && r.stdout.includes('Cost confirmation required:'));
@@ -264,6 +295,7 @@ check(
   r.code === 0 &&
     r.stdout.includes('Core inspection: checking... working') &&
     r.stdout.includes('Claude Code adapter: checking... working') &&
+    r.stdout.includes('Grok Build Terminal UI adapter: checking... working') &&
     r.stdout.includes('GitHub Copilot CLI adapter: checking... working') &&
     r.stdout.includes('GitHub Copilot for VS Code adapter: checking... working') &&
     r.stdout.includes('Host hook installation: not checked'),
@@ -398,6 +430,17 @@ try {
       check(
         'installed executable handles Cursor hook input',
         installedCursor.status === 0 && parseJson(installedCursor.stdout)?.permission === 'deny',
+      );
+
+      const installedGrokTerminal = spawnSync(bin, ['hook', 'cursor'], {
+        input: grokEvent('run_terminal_command', { command: 'terraform apply' }),
+        encoding: 'utf8',
+        env: ENV,
+      });
+      check(
+        'installed executable handles Grok Build Terminal UI hook input',
+        installedGrokTerminal.status === 2 &&
+          parseJson(installedGrokTerminal.stdout)?.decision === 'deny',
       );
     }
   }
