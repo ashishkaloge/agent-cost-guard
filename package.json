@@ -55,6 +55,7 @@
     "claude-code",
     "codex",
     "cursor",
+    "grok-build",
     "github-copilot",
     "hooks",
     "cli",

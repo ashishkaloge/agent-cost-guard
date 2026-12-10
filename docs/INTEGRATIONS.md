@@ -86,6 +86,15 @@ integration therefore cannot claim universal interception. See the official
 
 ## Cursor
 
+Cursor was renamed Grok Build on 30 November 2026, and this integration was
+proven live before the rename. On 10 December 2026, the
+[hook documentation](https://docs.grok.com/build/agents-window/hooks) for the
+Grok Build desktop app (the Agents Window) still described the `preToolUse`
+contract used below. Do not rely on the guard in the Grok Build Terminal UI
+(`grok`). It also reads `.cursor/hooks.json`, but it documents a different
+hook input (`toolName`, `toolInput`) and reply (`"decision": "deny"` or exit
+code `2`, and exit `0` allows), so a cost action there may not be blocked.
+
 Copy `examples/cursor/hooks.json` to `.cursor/hooks.json` in a trusted
 workspace. The example sets `failClosed: true`, which makes hook errors block
 instead of falling through.

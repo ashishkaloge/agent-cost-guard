@@ -8,8 +8,9 @@
 reviews the approval details.**
 
 `agent-cost-guard` is a local, deterministic hook and CLI for Claude Code,
-Codex, Cursor, GitHub Copilot, and any agent with a before-tool hook. It has no
-account, API key, LLM, telemetry, network call, or runtime dependency.
+Codex, Cursor (now the Grok Build desktop app), GitHub Copilot, and any agent
+with a before-tool hook. It has no account, API key, LLM, telemetry, network
+call, or runtime dependency.
 
 ![Agent Cost Guard checks Terraform apply locally and returns approval required](docs/assets/agent-cost-guard-demo.svg)
 
@@ -42,6 +43,15 @@ below before connecting it to an agent.
 package tests pass. It does not claim that every tool path in that host can be
 intercepted. See [Integrations](docs/INTEGRATIONS.md) for exact host limits and
 safe live-test instructions.
+
+Cursor was renamed Grok Build on 30 November 2026, and the Cursor live host
+proof above predates the rename. On 10 December 2026, the hook documentation
+for the Grok Build desktop app (the Agents Window) still described the
+`preToolUse` contract this adapter uses. Do not rely on the guard in the Grok
+Build Terminal UI (`grok`). It also reads `.cursor/hooks.json`, but it
+documents a different hook input and reply (`"decision": "deny"` or exit code
+`2`, and exit `0` allows), while this adapter replies `permission: "deny"`
+with exit `0`, so a cost action there may not be blocked.
 
 ## Current policy coverage
 
