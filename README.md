@@ -8,8 +8,9 @@
 reviews the approval details.**
 
 `agent-cost-guard` is a local, deterministic hook and CLI for Claude Code,
-Codex, Cursor, GitHub Copilot, and any agent with a before-tool hook. It has no
-account, API key, LLM, telemetry, network call, or runtime dependency.
+Codex, Cursor (now the Grok Build desktop app), GitHub Copilot, and any agent
+with a before-tool hook. It has no account, API key, LLM, telemetry, network
+call, or runtime dependency.
 
 ![Agent Cost Guard checks Terraform apply locally and returns approval required](docs/assets/agent-cost-guard-demo.svg)
 
@@ -34,6 +35,7 @@ below before connecting it to an agent.
 | Claude Code and Claude Desktop Code | Passed | Passed in headless `claude -p`: cost command held before it ran; interactive prompt pending | Ask the user; policy blocks deny |
 | Codex | Passed | Pending | Deny with approval details because hooks cannot ask interactively |
 | Cursor | Passed | Passed: bypass command denied | Deny with approval details; current host race is documented |
+| Grok Build Terminal UI (`grok`) | Passed | Pending; the `grok` 1.0.62 guide says Cursor-style hook entries do not run yet | Deny with approval details and exit `2` |
 | GitHub Copilot CLI | Passed | Pending | Ask the user |
 | GitHub Copilot for VS Code | Passed | Pending; hooks are Preview | Ask the user |
 | Generic CLI and CI | Passed | Passed: packed install smoke | Exit `0`, `2`, `3`, or `64` |
@@ -42,6 +44,19 @@ below before connecting it to an agent.
 package tests pass. It does not claim that every tool path in that host can be
 intercepted. See [Integrations](docs/INTEGRATIONS.md) for exact host limits and
 safe live-test instructions.
+
+Cursor was renamed Grok Build on 30 November 2026, and the Cursor live host
+proof above predates the rename. On 10 December 2026, the hook documentation
+for the Grok Build desktop app (the Agents Window) still described the
+`preToolUse` contract this adapter has always used, and its replies there are
+unchanged. The Grok Build Terminal UI (`grok`) reads the same
+`.cursor/hooks.json` but blocks only on `"decision": "deny"` or exit code `2`,
+so the adapter now recognises its input and denies there with both. Tests cover
+that reply for shell commands, Terraform edits, MCP tools, and guard bypasses,
+but a live Terminal UI proof is still pending, and `grok` 1.0.62 says it does
+not yet run Cursor-style hook entries. Read the
+[Terminal UI notes](docs/INTEGRATIONS.md#grok-build-terminal-ui) before relying
+on the guard there.
 
 ## Current policy coverage
 
@@ -166,6 +181,7 @@ Core inspection: checking... working
 Claude Code adapter: checking... working
 Codex adapter: checking... working
 Cursor adapter: checking... working
+Grok Build Terminal UI adapter: checking... working
 GitHub Copilot CLI adapter: checking... working
 GitHub Copilot for VS Code adapter: checking... working
 

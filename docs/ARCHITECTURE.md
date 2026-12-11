@@ -66,6 +66,13 @@ map both `approval-required` and `block` to `deny` with the complete redacted
 approval details. On a no-match, Cursor returns neutral `{}` and the other
 adapters emit no permission override.
 
+The Cursor adapter also answers the Grok Build Terminal UI, which reads the same
+`.cursor/hooks.json` under its own contract. It tells the two surfaces apart by
+the Terminal UI's camelCase input fields and denies there with
+`"decision": "deny"` and exit code 2, because that surface does not read the
+Agents Window's `permission` reply. Input too broken to show its surface is
+denied with exit code 2 and both reply forms.
+
 Agents without a first-class adapter use the same core through `inspect-json`
 with `source: "generic"`. Enforcement still requires a before-tool hook or a
 wrapper that can stop the proposed action; the core cannot intercept tools by

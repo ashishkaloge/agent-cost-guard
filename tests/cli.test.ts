@@ -166,6 +166,28 @@ describe('cli inspect exit codes', () => {
     expect(JSON.parse(cost.out).permission).toBe('deny');
   });
 
+  it('routes Grok Build Terminal UI hooks with a neutral allow and an exit 2 deny', () => {
+    const event = (command: string): string =>
+      JSON.stringify({
+        hookEventName: 'pre_tool_use',
+        toolName: 'run_terminal_command',
+        toolInput: { command },
+        toolInputTruncated: false,
+      });
+
+    const safe = run(['hook', 'cursor'], event('aws s3 ls'));
+    expect(safe.code).toBe(0);
+    expect(safe.out).toBe('{}\n');
+
+    const cost = run(['hook', 'cursor'], event('terraform apply'));
+    expect(cost.code).toBe(2);
+    expect(cost.err).toBe('');
+    const reply = JSON.parse(cost.out) as { decision: string; reason: string; permission?: string };
+    expect(reply.decision).toBe('deny');
+    expect(reply.reason).toContain('Cost confirmation required:');
+    expect(reply.permission).toBeUndefined();
+  });
+
   it('routes VS Code Copilot hooks with the VS Code decision envelope', () => {
     const bypass = run(
       ['hook', 'copilot', '--mode', 'vscode'],
@@ -183,29 +205,44 @@ describe('cli inspect exit codes', () => {
 
   it('denies oversized injected stdin with valid strict host output', () => {
     const oversized = 'x'.repeat(1024 * 1024 + 1);
+    // Oversized input cannot show which Cursor surface sent it, so the Cursor
+    // hook denies with exit 2, which both Grok Build surfaces treat as a block,
+    // and writes both the Agents Window and the Terminal UI reply.
     const cases = [
-      { args: ['hook', 'claude-code'], decisionPath: ['hookSpecificOutput', 'permissionDecision'] },
-      { args: ['hook', 'codex'], decisionPath: ['hookSpecificOutput', 'permissionDecision'] },
-      { args: ['hook', 'cursor'], decisionPath: ['permission'] },
-      { args: ['hook', 'copilot'], decisionPath: ['permissionDecision'] },
+      {
+        args: ['hook', 'claude-code'],
+        decisionPaths: [['hookSpecificOutput', 'permissionDecision']],
+        code: 0,
+      },
+      {
+        args: ['hook', 'codex'],
+        decisionPaths: [['hookSpecificOutput', 'permissionDecision']],
+        code: 0,
+      },
+      { args: ['hook', 'cursor'], decisionPaths: [['permission'], ['decision']], code: 2 },
+      { args: ['hook', 'copilot'], decisionPaths: [['permissionDecision']], code: 0 },
       {
         args: ['hook', 'copilot', '--mode', 'cloud'],
-        decisionPath: ['permissionDecision'],
+        decisionPaths: [['permissionDecision']],
+        code: 0,
       },
       {
         args: ['hook', 'copilot', '--mode', 'vscode'],
-        decisionPath: ['hookSpecificOutput', 'permissionDecision'],
+        decisionPaths: [['hookSpecificOutput', 'permissionDecision']],
+        code: 0,
       },
     ];
 
     for (const testCase of cases) {
       const result = run(testCase.args, oversized);
-      expect(result.code).toBe(0);
-      let value: unknown = JSON.parse(result.out) as unknown;
-      for (const key of testCase.decisionPath) {
-        value = (value as Record<string, unknown>)[key];
+      expect(result.code).toBe(testCase.code);
+      for (const path of testCase.decisionPaths) {
+        let value: unknown = JSON.parse(result.out) as unknown;
+        for (const key of path) {
+          value = (value as Record<string, unknown>)[key];
+        }
+        expect(value).toBe('deny');
       }
-      expect(value).toBe('deny');
     }
   });
 
@@ -317,6 +354,7 @@ describe('cli meta', () => {
     expect(r.out).toContain('Claude Code adapter: checking... working');
     expect(r.out).toContain('Codex adapter: checking... working');
     expect(r.out).toContain('Cursor adapter: checking... working');
+    expect(r.out).toContain('Grok Build Terminal UI adapter: checking... working');
     expect(r.out).toContain('GitHub Copilot CLI adapter: checking... working');
     expect(r.out).toContain('GitHub Copilot for VS Code adapter: checking... working');
     expect(r.out).toContain('Local verification: passed');

@@ -69,9 +69,15 @@ export interface CopilotAdapterCase extends ClaudeAdapterCase {
 
 export type CodexAdapterCase = ClaudeAdapterCase;
 
+/**
+ * `permission` is the Agents Window reply and `decision` is the Grok Build
+ * Terminal UI reply. Unreadable input expects both, because its surface is
+ * unknown.
+ */
 export interface CursorAdapterExpect {
   neutral?: boolean;
   permission?: 'deny';
+  decision?: 'deny';
   reasonIncludes?: string;
   exitCode: number;
 }

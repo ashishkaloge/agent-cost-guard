@@ -15,7 +15,9 @@
  *
  * Generic inspect exit codes: 0 allow, 2 approval-required, 3 block,
  * 64 invalid usage. Hook subcommands follow their host protocol on stdout and
- * exit 0; they never use the generic exit-code contract.
+ * exit 0, except that the Cursor hook exits 2 to deny in the Grok Build
+ * Terminal UI, as that host requires. They never use the generic exit-code
+ * contract.
  *
  * Approval-required and block decisions from inspect, inspect-json, and hooks
  * are appended to the local decision log after their output is written.
@@ -62,7 +64,8 @@ Usage:
   agent-cost-guard --help | --version
 
 Inspect exit codes: 0 allow, 2 approval-required, 3 block, 64 invalid usage.
-Hook subcommands emit host-protocol JSON on stdout and exit 0.
+Hook subcommands emit host-protocol JSON on stdout and exit 0. The Cursor
+hook exits 2 to deny in the Grok Build Terminal UI, as that host requires.
 Approval-required and block decisions are logged locally; set
 AGENT_COST_GUARD_LOG=off to stop logging.`;
 
@@ -291,16 +294,18 @@ interface HookDecisionOutput {
   hookSpecificOutput?: { permissionDecision?: unknown };
   permission?: unknown;
   permissionDecision?: unknown;
+  decision?: unknown;
 }
 
-function hookDecision(result: HookResult): string | undefined {
-  if (result.exitCode !== 0 || result.stdout.length === 0) return undefined;
+function hookDecision(result: HookResult, exitCode = 0): string | undefined {
+  if (result.exitCode !== exitCode || result.stdout.length === 0) return undefined;
   try {
     const parsed = JSON.parse(result.stdout) as HookDecisionOutput;
     const decision =
       parsed.hookSpecificOutput?.permissionDecision ??
       parsed.permission ??
-      parsed.permissionDecision;
+      parsed.permissionDecision ??
+      parsed.decision;
     return typeof decision === 'string' ? decision : undefined;
   } catch {
     return undefined;
@@ -332,6 +337,11 @@ function runDoctor(args: string[]): number {
       tool_name: 'runTerminalCommand',
       tool_input: { command: 'terraform apply fake.plan' },
     });
+    const grokTerminalInput = JSON.stringify({
+      hookEventName: 'pre_tool_use',
+      toolName: 'run_terminal_command',
+      toolInput: { command: 'terraform apply fake.plan' },
+    });
 
     const checks = [
       {
@@ -352,6 +362,11 @@ function runDoctor(args: string[]): number {
       {
         label: 'Cursor adapter',
         run: () => hookDecision(runCursorHook(claudeInput, { strict: true })) === 'deny',
+      },
+      {
+        label: 'Grok Build Terminal UI adapter',
+        run: () =>
+          hookDecision(runCursorHook(grokTerminalInput, { strict: true }), 2) === 'deny',
       },
       {
         label: 'GitHub Copilot CLI adapter',
