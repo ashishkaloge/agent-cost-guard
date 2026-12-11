@@ -138,9 +138,9 @@ The `cursor` adapter recognises that input and answers in the Terminal UI's
 form. It returns neutral `{}` with exit `0` when no cost rule matches, and
 `"decision": "deny"` with the complete redacted reason and exit `2` for cost
 matches, policy blocks, malformed supported input, and internal errors. Replies
-to the Agents Window are unchanged. When the input is too broken to show which
-surface sent it, strict mode denies with exit `2`, which both surfaces document
-as a block, and writes both reply forms.
+to the Agents Window are unchanged. If the input identifies neither surface or
+mixes tool fields from both, strict mode denies with exit `2` and writes both
+reply forms. Both surfaces document this exit code as a block.
 
 The adapter inspects the Terminal UI's own tool names: `run_terminal_command`
 (also sent as `run_terminal_cmd`) for shell commands, `search_replace` and
@@ -166,8 +166,9 @@ pending. Version 1.0.62 of `grok`, the one checked on 10 December 2026, says in
 its bundled hook guide that it does not yet run Cursor-style entries such as
 the one in `examples/cursor/hooks.json`, and reports each as a hook load error
 that `grok inspect` lists. Do not rely on the guard in the Terminal UI until
-the safe verification below passes in your own `grok`. Decisions made there
-are logged under `cursor`, the adapter's name.
+the safe verification below passes in your own `grok`. The local decision log
+records core approval and block decisions under `cursor`. It omits denials
+made only by the adapter, such as an otherwise safe call with truncated input.
 
 ## GitHub Copilot CLI
 

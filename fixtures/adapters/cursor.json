@@ -55,6 +55,34 @@
     "expect": { "permission": "deny", "reasonIncludes": "completely inspected", "exitCode": 0 }
   },
   {
+    "name": "cursor-unidentified-object-strict",
+    "input": {},
+    "strict": true,
+    "expect": { "permission": "deny", "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
+  },
+  {
+    "name": "cursor-conflicting-tool-fields-strict",
+    "input": {
+      "tool_name": "Shell",
+      "tool_input": { "command": "terraform apply" },
+      "toolName": "run_terminal_command",
+      "toolInput": { "command": "aws s3 ls" }
+    },
+    "strict": true,
+    "expect": { "permission": "deny", "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
+  },
+  {
+    "name": "grok-tui-only-truncation-flag-strict",
+    "input": { "toolInputTruncated": true },
+    "strict": true,
+    "expect": { "decision": "deny", "reasonIncludes": "strict mode", "exitCode": 2 }
+  },
+  {
+    "name": "cursor-unidentified-object-nonstrict",
+    "input": {},
+    "expect": { "neutral": true, "exitCode": 0 }
+  },
+  {
     "name": "cursor-malformed-strict",
     "rawInput": "not json",
     "strict": true,
@@ -73,6 +101,7 @@
   },
   {
     "name": "grok-tui-neutral-read-only-shell",
+    "strict": true,
     "input": {
       "hookEventName": "pre_tool_use",
       "hook_event_name": "PreToolUse",

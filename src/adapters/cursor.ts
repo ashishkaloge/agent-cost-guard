@@ -39,17 +39,12 @@ type Surface = 'agents-window' | 'terminal-ui' | 'unknown';
 const ALLOW: HookResult = { stdout: '{}', exitCode: 0 };
 
 /** Terminal UI events use these camelCase keys; Agents Window events never do. */
-const TERMINAL_UI_KEYS = ['hookEventName', 'toolName', 'toolInput'];
+const TERMINAL_UI_KEYS = ['hookEventName', 'toolName', 'toolInput', 'toolInputTruncated'];
 
 const PARSE_FAILED = 'agent-cost-guard: could not parse preToolUse input in strict mode.';
 const INTERNAL_ERROR = 'agent-cost-guard: internal inspection failed; the tool call was denied.';
 const INPUT_TRUNCATED =
   'agent-cost-guard: Grok Build cut this tool input (toolInputTruncated), so it could not be completely inspected in strict mode.';
-
-function surfaceOf(input: Record<string, unknown> | null): Surface {
-  if (!input) return 'unknown';
-  return TERMINAL_UI_KEYS.some((key) => key in input) ? 'terminal-ui' : 'agents-window';
-}
 
 function deny(surface: Surface, reason: string): HookResult {
   const agentsWindow = { permission: 'deny', user_message: reason, agent_message: reason };
@@ -66,13 +61,17 @@ function deny(surface: Surface, reason: string): HookResult {
 
 export function runCursorHook(raw: string, options: AdapterOptions = {}): HookResult {
   const input = parseHookInput(raw);
-  const surface = surfaceOf(input);
-  const action =
-    input === null
-      ? null
-      : surface === 'terminal-ui'
-        ? toToolAction(input.toolName, input.toolInput)
-        : toToolAction(input.tool_name, input.tool_input);
+  if (!input) return options.strict ? deny('unknown', PARSE_FAILED) : ALLOW;
+
+  // Both hosts can send hook_event_name. Only the desktop uses snake_case tool fields.
+  const desktop = Object.hasOwn(input, 'tool_name') || Object.hasOwn(input, 'tool_input');
+  const terminal = TERMINAL_UI_KEYS.some((key) => Object.hasOwn(input, key));
+  if (options.strict && desktop === terminal) return deny('unknown', PARSE_FAILED);
+
+  const surface = terminal ? 'terminal-ui' : 'agents-window';
+  const action = terminal
+    ? toToolAction(input.toolName, input.toolInput)
+    : toToolAction(input.tool_name, input.tool_input);
 
   if (!action) return options.strict ? deny(surface, PARSE_FAILED) : ALLOW;
 
@@ -85,7 +84,7 @@ export function runCursorHook(raw: string, options: AdapterOptions = {}): HookRe
 
   // The Terminal UI cuts long strings in a large tool input and sets
   // toolInputTruncated. A cut string can hide a cost command after the cut.
-  if (options.strict && surface === 'terminal-ui' && input?.toolInputTruncated === true) {
+  if (options.strict && terminal && input.toolInputTruncated === true) {
     return deny(surface, INPUT_TRUNCATED);
   }
   return ALLOW;
