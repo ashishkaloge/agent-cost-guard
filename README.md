@@ -41,7 +41,10 @@ Try replacing the arguments after `inspect --` in the last command.
 | `wrangler deploy` | Approval required | 2 |
 
 An allow result means no cost rule matched. It doesn't estimate your bill.
-To check requests automatically, [connect the hook to your agent](docs/INTEGRATIONS.md).
+
+For `terraform apply`, the Claude Code hook returns `ask` and the Codex hook
+returns `deny` with the same cost details. [Compare both replies locally](docs/INTEGRATIONS.md#terraform-apply-in-claude-code-and-codex)
+before you [connect the hook to your agent](docs/INTEGRATIONS.md#host-behavior).
 Installing the package alone leaves the agent's permissions unchanged.
 
 Version 0.1.1 is a public preview. Check the supported hosts and limitations
@@ -54,7 +57,7 @@ below before connecting it to an agent.
 | Claude Code and Claude Desktop Code | Passed | Passed in headless `claude -p`: cost command held before it ran; interactive prompt pending | Ask the user; policy blocks deny |
 | Codex | Passed | Pending | Deny with approval details because hooks cannot ask interactively |
 | Cursor | Passed | Passed: bypass command denied | Deny with approval details; current host race is documented |
-| Grok Build Terminal UI (`grok`) | Passed | Pending; the `grok` 1.0.62 guide says Cursor-style hook entries do not run yet | Deny with approval details and exit `2` |
+| Grok Build Terminal UI (`grok`) | Passed in source builds only | Pending. The `grok` 1.0.62 guide says Cursor-style hook entries do not run yet | Deny with approval details and exit `2` |
 | GitHub Copilot CLI | Passed | Pending | Ask the user |
 | GitHub Copilot for VS Code | Passed | Pending; hooks are Preview | Ask the user |
 | Generic CLI and CI | Passed | Passed: packed install smoke | Exit `0`, `2`, `3`, or `64` |
@@ -200,7 +203,6 @@ Core inspection: checking... working
 Claude Code adapter: checking... working
 Codex adapter: checking... working
 Cursor adapter: checking... working
-Grok Build Terminal UI adapter: checking... working
 GitHub Copilot CLI adapter: checking... working
 GitHub Copilot for VS Code adapter: checking... working
 
@@ -212,7 +214,8 @@ Local verification: passed
 Host hook installation: not checked
 ```
 
-`doctor` verifies the local policy and protocol adapters. It does not claim that
+`doctor` shows the output above for npm 0.1.1. The [source build](#run-from-source)
+also checks the Grok Build Terminal UI adapter. These checks do not verify that
 a host application has loaded the hook. Use the safe host checks in
 [Integrations](docs/INTEGRATIONS.md) to prove that connection.
 
