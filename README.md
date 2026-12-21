@@ -4,13 +4,16 @@
 [![Node.js 20+](https://img.shields.io/badge/Node.js-20%2B-339933)](https://nodejs.org/)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Stop supported cloud-cost actions proposed by coding agents until a person
-reviews the approval details.**
+**How do you stop a coding agent from running `terraform apply` without approval?**
 
-`agent-cost-guard` is a local, deterministic hook and CLI for Claude Code,
-Codex, Cursor (now the Grok Build desktop app), GitHub Copilot, and any agent
-with a before-tool hook. It has no account, API key, LLM, telemetry, network
-call, or runtime dependency.
+Agent Cost Guard is a local hook for Claude Code, Codex, Cursor (now the
+Grok Build desktop app) and GitHub Copilot. It checks proposed commands
+before they run. For supported actions such as launching an EC2 instance
+or deploying a Cloudflare Worker, it asks for approval or denies the action
+when the host cannot ask.
+
+The CLI also works on its own. It needs no account, API key, LLM, network
+connection or runtime dependencies.
 
 ![Agent Cost Guard checks Terraform apply locally and returns approval required](docs/assets/agent-cost-guard-demo.svg)
 
@@ -22,8 +25,24 @@ npm install --save-dev @ashishkaloge/agent-cost-guard@0.1.1
 ./node_modules/.bin/agent-cost-guard inspect -- terraform apply
 ```
 
-The last command returns `APPROVAL REQUIRED` with exit code `2`. The proposed
-`terraform apply` is inspected as text and is never executed.
+Only the guard runs. `inspect` reads the proposed command as text. It won't
+run Terraform or contact a cloud provider.
+
+### What gets stopped?
+
+Try replacing the arguments after `inspect --` in the last command.
+
+| Proposed command | Default inspection result | Exit code |
+| --- | --- | --- |
+| `terraform plan` | Allow | 0 |
+| `terraform apply` | Approval required | 2 |
+| `aws ec2 describe-instances` | Allow | 0 |
+| `aws ec2 run-instances --instance-type t3.small` | Approval required | 2 |
+| `wrangler deploy` | Approval required | 2 |
+
+An allow result means no cost rule matched. It doesn't estimate your bill.
+To check requests automatically, [connect the hook to your agent](docs/INTEGRATIONS.md).
+Installing the package alone leaves the agent's permissions unchanged.
 
 Version 0.1.1 is a public preview. Check the supported hosts and limitations
 below before connecting it to an agent.
@@ -459,7 +478,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## Related projects
 
-- [awesome-agent-instructions](https://github.com/ashishkaloge/awesome-agent-instructions)
+[Trim Instructions](https://github.com/ashishkaloge/coding-agent-guidelines/tree/main/skills/trim-instructions) helps simplify `AGENTS.md` and `CLAUDE.md` while preserving spending limits and approval rules.
 
 Maintainers: see [npm releases](RELEASING.md) for the trusted publishing workflow.
 
