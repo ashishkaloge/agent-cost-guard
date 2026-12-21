@@ -481,7 +481,7 @@ see [SECURITY.md](SECURITY.md).
 
 ## Related projects
 
-[Trim Instructions](https://github.com/ashishkaloge/coding-agent-guidelines/tree/main/skills/trim-instructions) helps simplify `AGENTS.md` and `CLAUDE.md` while preserving spending limits and approval rules.
+[Trim Instructions](https://github.com/ashishkaloge/coding-agent-guidelines/blob/main/skills/trim-instructions/SKILL.md) helps simplify `AGENTS.md` and `CLAUDE.md` while preserving spending limits and approval rules.
 
 Maintainers: see [npm releases](RELEASING.md) for the trusted publishing workflow.
 
