@@ -5,7 +5,7 @@ project that owns the hook configuration so the hook does not depend on a
 global installation or a network download at runtime.
 
 ```bash
-npm install --save-dev @ashishkaloge/agent-cost-guard@0.1.0
+npm install --save-dev @ashishkaloge/agent-cost-guard@0.1.1
 ```
 
 For development, install a local checkout instead:
@@ -25,7 +25,7 @@ of silently falling through.
 | Claude Code | No permission override | `ask` | `deny` |
 | Codex | No permission override | `deny` with full approval details | `deny` |
 | Cursor | Neutral `{}` | `deny` with full approval details | `deny` |
-| Grok Build Terminal UI | Neutral `{}` | `"decision": "deny"` with full approval details, exit `2` | `"decision": "deny"`, exit `2` |
+| Grok Build Terminal UI (source build only) | Neutral `{}` | `"decision": "deny"` with full approval details, exit `2` | `"decision": "deny"`, exit `2` |
 | GitHub Copilot CLI | No permission override | `ask` | `deny` |
 | GitHub Copilot for VS Code | No permission override | `ask` | `deny` |
 | GitHub Copilot cloud agent | No permission override | `deny` with full approval details | `deny` |
@@ -33,24 +33,40 @@ of silently falling through.
 Core `allow` means only that no cost rule matched. It never grants automatic
 host permission.
 
+## Terraform apply in Claude Code and Codex
+
+Send the same proposed command to both `PreToolUse` adapters. This local
+test runs only the guard and keeps the sample out of your decision log.
+
+```bash
+guard=./node_modules/.bin/agent-cost-guard
+request='{"tool_name":"Bash","tool_input":{"command":"terraform apply"}}'
+printf '%s' "$request" | AGENT_COST_GUARD_LOG=off "$guard" hook claude-code --strict
+printf '%s' "$request" | AGENT_COST_GUARD_LOG=off "$guard" hook codex --strict
+```
+
+`inspect` exits `2` for this command. Both hooks exit `0` and put the decision
+in `hookSpecificOutput.permissionDecision` in the JSON reply.
+
+- [Claude Code](#claude-code) gets `ask` to request confirmation.
+- [Codex](#codex) gets `deny` because it cannot prompt through `PreToolUse`.
+
+In both replies, `permissionDecisionReason` explains why the price is unknown.
+Change `terraform apply` to `terraform plan` in the sample and run it again.
+Both hooks still exit `0` but print nothing, leaving normal permissions in place.
+
+This checks the adapters only. After setup, use a harmless command to
+[verify that your agent loaded the hook](#safe-verification).
+
 ## Claude Code
 
-Copy `examples/claude-code/settings.json` to `.claude/settings.json`, or merge
-its `hooks` object into existing project settings.
+Copy [the Claude Code example](../examples/claude-code/settings.json) to
+`.claude/settings.json` or merge its `hooks` object into existing project settings.
 
 The hook runs for every tool so structured provider and MCP tool names can also
 be inspected. A no-match emits no permission decision, leaving Claude Code's
 normal permissions in control. A cost match asks the user, and a policy block
 denies the tool call.
-
-Test the adapter without running the inspected command:
-
-```bash
-printf '%s' '{"tool_name":"Bash","tool_input":{"command":"terraform apply"}}' \
-  | ./node_modules/.bin/agent-cost-guard hook claude-code --strict
-```
-
-Expected result: host JSON containing `permissionDecision: "ask"`.
 
 The Code tab in the Claude desktop app uses Claude Code's project settings and
 hooks, so the same `.claude/settings.json` integration applies there. Regular
@@ -58,7 +74,8 @@ Claude Chat is a different surface and does not load this project hook.
 
 ## Codex
 
-Copy `examples/codex/hooks.json` to `.codex/hooks.json`. Review and trust the
+Copy [the Codex example](../examples/codex/hooks.json) to `.codex/hooks.json`
+or merge its hooks into your existing configuration. Review and trust the
 project hook through Codex's `/hooks` view before relying on it.
 
 Codex currently parses `ask` but does not support it as an interactive
@@ -69,16 +86,6 @@ will continue to deny the same proposed action because this guard stores no
 approval state and the host cannot ask interactively. After explicit approval,
 the person must run the reviewed command outside the hooked Codex tool path or
 use a separate user-controlled execution flow.
-
-Test the adapter without running the inspected command:
-
-```bash
-printf '%s' '{"tool_name":"Bash","tool_input":{"command":"terraform apply"}}' \
-  | ./node_modules/.bin/agent-cost-guard hook codex --strict
-```
-
-Expected result: Codex PreToolUse JSON containing
-`permissionDecision: "deny"`.
 
 Codex hooks cover supported local function and command paths. Hosted tools are
 not included, and specialized tool paths can opt out of hook processing. This
@@ -127,6 +134,10 @@ later hooked phase. See the official
 
 ### Grok Build Terminal UI
 
+The npm 0.1.1 package only supports the desktop hook format for Cursor.
+For the Terminal UI example below, [build from source](../README.md#run-from-source)
+and run the check from the repository root.
+
 The Terminal UI reads `.cursor/hooks.json` alongside its own hook files, but its
 [hook documentation](https://docs.grok.com/build/features/hooks) describes a
 different contract. Its `PreToolUse` input carries camelCase fields such as
@@ -154,7 +165,7 @@ Test the adapter without running the inspected command:
 
 ```bash
 printf '%s' '{"hookEventName":"pre_tool_use","toolName":"run_terminal_command","toolInput":{"command":"terraform apply"}}' \
-  | ./node_modules/.bin/agent-cost-guard hook cursor --strict
+  | node dist/bin.js hook cursor --strict
 ```
 
 Expected result: JSON containing `"decision": "deny"`, with exit code `2`.
