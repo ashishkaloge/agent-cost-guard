@@ -5,7 +5,7 @@ project that owns the hook configuration so the hook does not depend on a
 global installation or a network download at runtime.
 
 ```bash
-npm install --save-dev @ashishkaloge/agent-cost-guard@0.1.1
+npm install --save-dev @ashishkaloge/agent-cost-guard@latest
 ```
 
 For development, install a local checkout instead:
@@ -25,7 +25,7 @@ of silently falling through.
 | Claude Code | No permission override | `ask` | `deny` |
 | Codex | No permission override | `deny` with full approval details | `deny` |
 | Cursor | Neutral `{}` | `deny` with full approval details | `deny` |
-| Grok Build Terminal UI (source build only) | Neutral `{}` | `"decision": "deny"` with full approval details, exit `2` | `"decision": "deny"`, exit `2` |
+| Grok Build Terminal UI (0.1.2 and later) | Neutral `{}` | `"decision": "deny"` with full approval details, exit `2` | `"decision": "deny"`, exit `2` |
 | GitHub Copilot CLI | No permission override | `ask` | `deny` |
 | GitHub Copilot for VS Code | No permission override | `ask` | `deny` |
 | GitHub Copilot cloud agent | No permission override | `deny` with full approval details | `deny` |
@@ -134,9 +134,10 @@ later hooked phase. See the official
 
 ### Grok Build Terminal UI
 
-The npm 0.1.1 package only supports the desktop hook format for Cursor.
-For the Terminal UI example below, [build from source](../README.md#run-from-source)
-and run the check from the repository root.
+The Terminal UI adapter requires version 0.1.2 or later. Check your installed
+version with `./node_modules/.bin/agent-cost-guard --version`. If you have
+0.1.1, [build from source](../README.md#run-from-source) and use
+`node dist/bin.js` in place of the installed executable below.
 
 The Terminal UI reads `.cursor/hooks.json` alongside its own hook files, but its
 [hook documentation](https://docs.grok.com/build/features/hooks) describes a
@@ -165,7 +166,7 @@ Test the adapter without running the inspected command:
 
 ```bash
 printf '%s' '{"hookEventName":"pre_tool_use","toolName":"run_terminal_command","toolInput":{"command":"terraform apply"}}' \
-  | node dist/bin.js hook cursor --strict
+  | AGENT_COST_GUARD_LOG=off ./node_modules/.bin/agent-cost-guard hook cursor --strict
 ```
 
 Expected result: JSON containing `"decision": "deny"`, with exit code `2`.

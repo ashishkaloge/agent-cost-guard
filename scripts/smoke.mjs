@@ -374,14 +374,16 @@ try {
         : join(prefix, 'bin', 'agent-cost-guard');
       const installedVersion = spawnSync(bin, ['--version'], { encoding: 'utf8', env: ENV });
       check(
-        'installed agent-cost-guard executable runs',
-        installedVersion.status === 0 && /^\d+\.\d+\.\d+\s*$/.test(installedVersion.stdout),
+        'installed executable reports the release version',
+        installedVersion.status === 0 &&
+          installedVersion.stdout.trim() === JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version,
       );
 
       const installedDoctor = spawnSync(bin, ['doctor'], { encoding: 'utf8', env: ENV });
       check(
         'installed executable reports local adapter status',
         installedDoctor.status === 0 &&
+          installedDoctor.stdout.includes('Grok Build Terminal UI adapter: checking... working') &&
           installedDoctor.stdout.includes('Local verification: passed') &&
           installedDoctor.stdout.includes('Host hook installation: not checked'),
       );
@@ -441,6 +443,22 @@ try {
         'installed executable handles Grok Build Terminal UI hook input',
         installedGrokTerminal.status === 2 &&
           parseJson(installedGrokTerminal.stdout)?.decision === 'deny',
+      );
+
+      const mixedInput = spawnSync(bin, ['hook', 'cursor', '--strict'], {
+        input: JSON.stringify({
+          tool_name: 'Shell',
+          tool_input: { command: 'terraform plan' },
+          toolName: 'run_terminal_command',
+          toolInput: { command: 'terraform plan' },
+        }),
+        encoding: 'utf8',
+        env: ENV,
+      });
+      const reply = parseJson(mixedInput.stdout);
+      check(
+        'installed strict hook denies mixed desktop and terminal fields in both formats',
+        mixedInput.status === 2 && reply?.permission === 'deny' && reply?.decision === 'deny',
       );
     }
   }
